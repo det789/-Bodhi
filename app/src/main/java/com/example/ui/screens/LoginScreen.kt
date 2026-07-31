@@ -65,6 +65,11 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.ui.BodhikijViewModel
 
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.collectAsState
+
 @Composable
 fun LoginScreen(
     viewModel: BodhikijViewModel
@@ -73,7 +78,9 @@ fun LoginScreen(
     var pin by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var isLoading by remember { mutableStateOf(false) }
 
+    val firebaseStatus by viewModel.firebaseStatusText.collectAsState()
     val scrollState = rememberScrollState()
 
     Column(
@@ -139,9 +146,35 @@ fun LoginScreen(
                     color = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "สภาเพื่อพาคนไปนิพพาน",
+                    text = "สภาเพื่อพาคนไปนิพพาน • ระบบคลาวด์ Firebase",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Firebase Cloud Connection Badge
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.CloudDone,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = firebaseStatus,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
         }
@@ -175,7 +208,7 @@ fun LoginScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "เข้าสู่ระบบสมาชิกสาธุชน",
+                        text = "เข้าสู่ระบบสมาชิกสาธุชน (Firebase Auth)",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary
@@ -212,8 +245,8 @@ fun LoginScreen(
                         username = it
                         errorMessage = null
                     },
-                    label = { Text("ชื่อผู้ใช้ / ชื่อญาติธรรม") },
-                    placeholder = { Text("เช่น ญาติธรรม01") },
+                    label = { Text("อีเมล หรือ ชื่อผู้ใช้") },
+                    placeholder = { Text("เช่น yati01@bodhikij.org หรือ ญาติธรรม01") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Person,
@@ -240,8 +273,8 @@ fun LoginScreen(
                         pin = it
                         errorMessage = null
                     },
-                    label = { Text("รหัสผ่าน / รหัส PIN (๔ หลัก)") },
-                    placeholder = { Text("••••") },
+                    label = { Text("รหัสผ่าน (อย่างน้อย ๖ ตัวอักษร)") },
+                    placeholder = { Text("••••••••") },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Lock,
@@ -258,7 +291,7 @@ fun LoginScreen(
                         }
                     },
                     visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier
@@ -275,14 +308,18 @@ fun LoginScreen(
                 Button(
                     onClick = {
                         if (username.isBlank()) {
-                            errorMessage = "กรุณากรอกชื่อผู้ใช้ หรือเลือกบัญชีตัวอย่าง"
+                            errorMessage = "กรุณากรอกอีเมลหรือชื่อผู้ใช้"
                         } else {
-                            val success = viewModel.login(username, pin)
-                            if (!success) {
-                                errorMessage = "ไม่สามารถเข้าสู่ระบบได้ กรุณาลองใหม่อีกครั้ง"
+                            isLoading = true
+                            viewModel.login(username, pin) { success, err ->
+                                isLoading = false
+                                if (!success) {
+                                    errorMessage = err ?: "เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล"
+                                }
                             }
                         }
                     },
+                    enabled = !isLoading,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
@@ -292,18 +329,26 @@ fun LoginScreen(
                         containerColor = MaterialTheme.colorScheme.primary
                     )
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
+                    if (isLoading) {
+                        CircularProgressIndicator(
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(22.dp),
+                            strokeWidth = 2.dp
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "เข้าสู่ระบบ",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold
-                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "เข้าสู่ระบบ / ลงทะเบียน Firebase",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
 
@@ -328,7 +373,7 @@ fun LoginScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "เข้าใช้งานทั่วไป (อาคันตุกะ)",
+                            text = "เข้าใช้งานทั่วไป (Guest Anonymous)",
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -355,17 +400,17 @@ fun LoginScreen(
                     QuickAccountChip(
                         name = "ญาติธรรม ๐๑",
                         onClick = {
-                            username = "ญาติธรรม ๐๑"
-                            pin = "1234"
-                            viewModel.login("ญาติธรรม ๐๑", "1234")
+                            username = "yati01@bodhikij.org"
+                            pin = "pass123456"
+                            viewModel.login("yati01@bodhikij.org", "pass123456") { _, _ -> }
                         }
                     )
                     QuickAccountChip(
                         name = "ผู้ปฏิบัติธรรม",
                         onClick = {
-                            username = "ผู้ปฏิบัติธรรม"
-                            pin = "1234"
-                            viewModel.login("ผู้ปฏิบัติธรรม", "1234")
+                            username = "practitioner@bodhikij.org"
+                            pin = "pass123456"
+                            viewModel.login("practitioner@bodhikij.org", "pass123456") { _, _ -> }
                         }
                     )
                     QuickAccountChip(

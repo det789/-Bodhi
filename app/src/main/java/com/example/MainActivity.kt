@@ -27,11 +27,13 @@ import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.PreceptsScreen
 import com.example.ui.screens.QuoteRemindersScreen
 import com.example.ui.screens.SearchSheet
+import com.example.data.FirebaseService
 import com.example.ui.theme.BodhikijTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FirebaseService.initialize(this)
         enableEdgeToEdge()
         setContent {
             val viewModel: BodhikijViewModel = viewModel()

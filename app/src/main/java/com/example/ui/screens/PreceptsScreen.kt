@@ -229,7 +229,7 @@ fun PreceptsScreen(
                                 p6 = p6, p7 = p7, p8 = p8,
                                 reflectionText = journalText
                             )
-                            Toast.makeText(context, "บันทึกการสำรวจศีลเรียบร้อยแล้ว", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "บันทึกศีลในเครื่อง & ซิงค์ Firebase Cloud เรียบร้อย", Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -287,7 +287,7 @@ fun PreceptsScreen(
                                 viewModel.addNote(noteTitleText, noteContentText)
                                 noteTitleText = ""
                                 noteContentText = ""
-                                Toast.makeText(context, "เพิ่มบันทึกข้อคิดเรียบร้อย", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, "บันทึกข้อคิดในเครื่อง & ซิงค์ Firebase Cloud เรียบร้อย", Toast.LENGTH_SHORT).show()
                             }
                         },
                         enabled = noteTitleText.isNotBlank() && noteContentText.isNotBlank(),

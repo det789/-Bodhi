@@ -83,6 +83,9 @@ fun AppTopBar(
     val searchQuery by viewModel.searchQuery.collectAsState()
     val userName by viewModel.userName.collectAsState()
     val userRole by viewModel.userRole.collectAsState()
+    val userEmail by viewModel.userEmail.collectAsState()
+    val userId by viewModel.userId.collectAsState()
+    val firebaseStatusText by viewModel.firebaseStatusText.collectAsState()
 
     var showThemeMenu by remember { mutableStateOf(false) }
     var showFontMenu by remember { mutableStateOf(false) }
@@ -264,10 +267,24 @@ fun AppTopBar(
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary
                                         )
+                                        if (userEmail.isNotBlank()) {
+                                            Text(
+                                                text = userEmail,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
                                         Text(
                                             text = userRole,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.outline
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = "☁️ $firebaseStatusText",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Medium
                                         )
                                     }
                                 },

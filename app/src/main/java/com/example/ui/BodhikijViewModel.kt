@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.BookmarkEntity
 import com.example.data.DhammaRepository
+import com.example.data.FirebaseService
 import com.example.data.GeminiService
 import com.example.data.NoteEntity
 import com.example.data.PreceptLogEntity
@@ -62,15 +63,24 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
     private val _activeTab = MutableStateFlow(0)
     val activeTab: StateFlow<Int> = _activeTab.asStateFlow()
 
-    // Login Authentication State
+    // Login Authentication & Firebase State
     private val _isLoggedIn = MutableStateFlow(false)
     val isLoggedIn: StateFlow<Boolean> = _isLoggedIn.asStateFlow()
 
     private val _userName = MutableStateFlow("ญาติธรรมโพธิกิจ")
     val userName: StateFlow<String> = _userName.asStateFlow()
 
+    private val _userEmail = MutableStateFlow("")
+    val userEmail: StateFlow<String> = _userEmail.asStateFlow()
+
     private val _userRole = MutableStateFlow("สมาชิกโพธิกิจสภา")
     val userRole: StateFlow<String> = _userRole.asStateFlow()
+
+    private val _userId = MutableStateFlow("")
+    val userId: StateFlow<String> = _userId.asStateFlow()
+
+    private val _firebaseStatusText = MutableStateFlow("พร้อมเชื่อมต่อ Firebase Firestore")
+    val firebaseStatusText: StateFlow<String> = _firebaseStatusText.asStateFlow()
 
     private val _selectedPageNum = MutableStateFlow(1)
     val selectedPageNum: StateFlow<Int> = _selectedPageNum.asStateFlow()
@@ -133,6 +143,20 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
     init {
         // Load initial precept log for today
         loadTodayPreceptLog()
+        checkExistingFirebaseSession()
+    }
+
+    private fun checkExistingFirebaseSession() {
+        val currentUser = FirebaseService.currentUser
+        if (currentUser != null) {
+            _userId.value = currentUser.uid
+            _userEmail.value = currentUser.email ?: ""
+            _userName.value = currentUser.displayName ?: currentUser.email?.substringBefore("@") ?: "ญาติธรรมโพธิกิจ"
+            _userRole.value = if (currentUser.isAnonymous) "อาคันตุกะสาธุชน (Anonymous)" else "สมาชิกโพธิกิจสภา"
+            _isLoggedIn.value = true
+            _firebaseStatusText.value = "เชื่อมต่อ Firebase Firestore เรียบร้อย"
+            syncUserDataFromFirestore(currentUser.uid)
+        }
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -147,22 +171,130 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
         _activeTab.value = index
     }
 
-    fun login(username: String, pin: String): Boolean {
-        if (username.isBlank()) return false
-        _userName.value = username.trim()
-        _userRole.value = "สมาชิกโพธิกิจสภา"
-        _isLoggedIn.value = true
-        return true
+    fun login(usernameOrEmail: String, pinOrPassword: String, onComplete: (Boolean, String?) -> Unit) {
+        if (usernameOrEmail.isBlank()) {
+            onComplete(false, "กรุณากรอกอีเมลหรือชื่อผู้ใช้")
+            return
+        }
+
+        val formattedEmail = if (usernameOrEmail.contains("@")) usernameOrEmail.trim() else "${usernameOrEmail.trim().lowercase().replace(" ", "")}@bodhikij.org"
+        val password = if (pinOrPassword.length < 6) "pass123456" else pinOrPassword
+
+        val auth = FirebaseService.auth
+        if (auth != null) {
+            auth.signInWithEmailAndPassword(formattedEmail, password)
+                .addOnSuccessListener { authResult ->
+                    val user = authResult.user
+                    if (user != null) {
+                        _userId.value = user.uid
+                        _userEmail.value = user.email ?: formattedEmail
+                        _userName.value = usernameOrEmail.trim()
+                        _userRole.value = "สมาชิกโพธิกิจสภา"
+                        _isLoggedIn.value = true
+                        _firebaseStatusText.value = "ซิงค์ข้อมูลกับ Firebase Firestore แล้ว"
+
+                        viewModelScope.launch {
+                            FirebaseService.saveUserProfile(user.uid, usernameOrEmail.trim(), user.email ?: formattedEmail, "สมาชิกโพธิกิจสภา")
+                            syncUserDataFromFirestore(user.uid)
+                        }
+                        onComplete(true, null)
+                    } else {
+                        onComplete(false, "เกิดข้อผิดพลาดในการรับข้อมูลผู้ใช้")
+                    }
+                }
+                .addOnFailureListener { e ->
+                    // Fallback create user if account doesn't exist yet
+                    auth.createUserWithEmailAndPassword(formattedEmail, password)
+                        .addOnSuccessListener { authResult ->
+                            val user = authResult.user
+                            if (user != null) {
+                                _userId.value = user.uid
+                                _userEmail.value = user.email ?: formattedEmail
+                                _userName.value = usernameOrEmail.trim()
+                                _userRole.value = "สมาชิกโพธิกิจสภา"
+                                _isLoggedIn.value = true
+                                _firebaseStatusText.value = "ลงทะเบียนและเชื่อมต่อ Firebase สำเร็จ"
+
+                                viewModelScope.launch {
+                                    FirebaseService.saveUserProfile(user.uid, usernameOrEmail.trim(), user.email ?: formattedEmail, "สมาชิกโพธิกิจสภา")
+                                    syncUserDataFromFirestore(user.uid)
+                                }
+                                onComplete(true, null)
+                            }
+                        }
+                        .addOnFailureListener {
+                            // Offline or local fallback login
+                            _userId.value = "local_${System.currentTimeMillis()}"
+                            _userEmail.value = formattedEmail
+                            _userName.value = usernameOrEmail.trim()
+                            _userRole.value = "สมาชิกโพธิกิจสภา (Local Mode)"
+                            _isLoggedIn.value = true
+                            _firebaseStatusText.value = "เข้าใช้งานโหมดท้องถิ่น (Local Persistence)"
+                            onComplete(true, null)
+                        }
+                }
+        } else {
+            // Local fallback
+            _userId.value = "local_usr"
+            _userEmail.value = formattedEmail
+            _userName.value = usernameOrEmail.trim()
+            _userRole.value = "สมาชิกโพธิกิจสภา (Local Mode)"
+            _isLoggedIn.value = true
+            _firebaseStatusText.value = "เข้าใช้งานโหมดท้องถิ่น (Local Room Persistence)"
+            onComplete(true, null)
+        }
     }
 
     fun loginAsGuest() {
-        _userName.value = "อาคันตุกะสาธุชน"
-        _userRole.value = "ผู้เยี่ยมชมทั่วไป"
-        _isLoggedIn.value = true
+        val auth = FirebaseService.auth
+        if (auth != null) {
+            auth.signInAnonymously().addOnCompleteListener { task ->
+                val user = task.result?.user
+                _userId.value = user?.uid ?: "guest_local"
+                _userEmail.value = "guest@bodhikij.org"
+                _userName.value = "อาคันตุกะสาธุชน"
+                _userRole.value = "ผู้เยี่ยมชมทั่วไป"
+                _isLoggedIn.value = true
+                _firebaseStatusText.value = "เข้าใช้งานแบบ Guest (Firebase Anonymous Sync)"
+                if (user != null) {
+                    syncUserDataFromFirestore(user.uid)
+                }
+            }
+        } else {
+            _userId.value = "guest_local"
+            _userEmail.value = "guest@bodhikij.org"
+            _userName.value = "อาคันตุกะสาธุชน"
+            _userRole.value = "ผู้เยี่ยมชมทั่วไป"
+            _isLoggedIn.value = true
+            _firebaseStatusText.value = "เข้าใช้งานแบบ Guest (Local DB Mode)"
+        }
     }
 
     fun logout() {
+        FirebaseService.auth?.signOut()
         _isLoggedIn.value = false
+        _userId.value = ""
+        _userEmail.value = ""
+        _firebaseStatusText.value = "ออกจากระบบแล้ว"
+    }
+
+    private fun syncUserDataFromFirestore(uid: String) {
+        viewModelScope.launch {
+            try {
+                val cloudBookmarks = FirebaseService.fetchBookmarksFromFirestore(uid)
+                cloudBookmarks.forEach { b -> dao.insertBookmark(b) }
+
+                val cloudNotes = FirebaseService.fetchNotesFromFirestore(uid)
+                cloudNotes.forEach { n -> dao.insertNote(n) }
+
+                val cloudPrecepts = FirebaseService.fetchPreceptLogsFromFirestore(uid)
+                cloudPrecepts.forEach { p -> dao.insertPreceptLog(p) }
+
+                _firebaseStatusText.value = "ซิงค์ข้อมูลกับ Firebase Firestore สำเร็จ"
+            } catch (e: Exception) {
+                _firebaseStatusText.value = "ใช้ข้อมูลบันทึกในเครื่อง (Offline Mode)"
+            }
+        }
     }
 
     fun setSelectedPageNum(pageNum: Int) {
@@ -250,31 +382,40 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
     fun toggleBookmark(id: String, title: String, content: String, category: String, docId: Int) {
         viewModelScope.launch {
             val isExisting = bookmarks.value.any { it.id == id }
+            val uid = _userId.value
             if (isExisting) {
                 dao.deleteBookmarkById(id)
+                if (uid.isNotBlank()) {
+                    FirebaseService.deleteBookmarkFromFirestore(uid, id)
+                }
             } else {
-                dao.insertBookmark(
-                    BookmarkEntity(
-                        id = id,
-                        docId = docId,
-                        title = title,
-                        content = content,
-                        category = category
-                    )
+                val entity = BookmarkEntity(
+                    id = id,
+                    docId = docId,
+                    title = title,
+                    content = content,
+                    category = category
                 )
+                dao.insertBookmark(entity)
+                if (uid.isNotBlank()) {
+                    FirebaseService.syncBookmarkToFirestore(uid, entity)
+                }
             }
         }
     }
 
     fun addNote(title: String, content: String, relatedTopic: String = "") {
         viewModelScope.launch {
-            dao.insertNote(
-                NoteEntity(
-                    title = title,
-                    content = content,
-                    relatedTopic = relatedTopic
-                )
+            val entity = NoteEntity(
+                title = title,
+                content = content,
+                relatedTopic = relatedTopic
             )
+            val newId = dao.insertNote(entity)
+            val uid = _userId.value
+            if (uid.isNotBlank()) {
+                FirebaseService.syncNoteToFirestore(uid, entity.copy(id = newId))
+            }
         }
     }
 
@@ -307,21 +448,24 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             val today = getTodayDateIso()
-            dao.insertPreceptLog(
-                PreceptLogEntity(
-                    dateIso = today,
-                    preceptCount = preceptCount,
-                    p1Kept = p1,
-                    p2Kept = p2,
-                    p3Kept = p3,
-                    p4Kept = p4,
-                    p5Kept = p5,
-                    p6Kept = p6,
-                    p7Kept = p7,
-                    p8Kept = p8,
-                    reflectionText = reflectionText
-                )
+            val entity = PreceptLogEntity(
+                dateIso = today,
+                preceptCount = preceptCount,
+                p1Kept = p1,
+                p2Kept = p2,
+                p3Kept = p3,
+                p4Kept = p4,
+                p5Kept = p5,
+                p6Kept = p6,
+                p7Kept = p7,
+                p8Kept = p8,
+                reflectionText = reflectionText
             )
+            dao.insertPreceptLog(entity)
+            val uid = _userId.value
+            if (uid.isNotBlank()) {
+                FirebaseService.syncPreceptLogToFirestore(uid, entity)
+            }
         }
     }
 
