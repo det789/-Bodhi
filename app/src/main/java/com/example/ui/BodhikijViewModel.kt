@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
+import com.example.data.BodhirakFirestoreRepository
 import com.example.data.BookmarkEntity
 import com.example.data.DhammaRepository
 import com.example.data.FirebaseService
@@ -155,7 +156,10 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
             _userRole.value = if (currentUser.isAnonymous) "อาคันตุกะสาธุชน (Anonymous)" else "สมาชิกโพธิกิจสภา"
             _isLoggedIn.value = true
             _firebaseStatusText.value = "เชื่อมต่อ Firebase Firestore เรียบร้อย"
-            syncUserDataFromFirestore(currentUser.uid)
+            viewModelScope.launch {
+                syncUserDataFromFirestore(currentUser.uid)
+                BodhirakFirestoreRepository.seedInitialTeachingsToCloud()
+            }
         }
     }
 
@@ -222,7 +226,11 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
         val uid = _userId.value
         if (uid.isNotBlank()) {
             _firebaseStatusText.value = "กำลังซิงค์ข้อมูลกับ Firebase คลาวด์..."
-            syncUserDataFromFirestore(uid)
+            viewModelScope.launch {
+                syncUserDataFromFirestore(uid)
+                BodhirakFirestoreRepository.seedInitialTeachingsToCloud()
+                _firebaseStatusText.value = "ซิงค์คำสอนพ่อครูและข้อมูลผู้ใช้กับ Firebase สำเร็จ"
+            }
         }
     }
 
