@@ -171,6 +171,61 @@ class BodhikijViewModel(application: Application) : AndroidViewModel(application
         _activeTab.value = index
     }
 
+    fun register(name: String, email: String, password: String, onComplete: (Boolean, String?) -> Unit) {
+        if (email.isBlank() || password.isBlank()) {
+            onComplete(false, "กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน")
+            return
+        }
+        if (password.length < 6) {
+            onComplete(false, "รหัสผ่านต้องมีความยาวอย่างน้อย ๖ ตัวอักษร")
+            return
+        }
+
+        val auth = FirebaseService.auth
+        if (auth != null) {
+            auth.createUserWithEmailAndPassword(email.trim(), password)
+                .addOnSuccessListener { authResult ->
+                    val user = authResult.user
+                    if (user != null) {
+                        _userId.value = user.uid
+                        _userEmail.value = user.email ?: email.trim()
+                        _userName.value = name.ifBlank { email.substringBefore("@") }.trim()
+                        _userRole.value = "สมาชิกโพธิกิจสภา"
+                        _isLoggedIn.value = true
+                        _firebaseStatusText.value = "ลงทะเบียนบัญชีใหม่บน Firebase คลาวด์สำเร็จ"
+
+                        viewModelScope.launch {
+                            FirebaseService.saveUserProfile(user.uid, _userName.value, _userEmail.value, "สมาชิกโพธิกิจสภา")
+                            syncUserDataFromFirestore(user.uid)
+                        }
+                        onComplete(true, null)
+                    } else {
+                        onComplete(false, "ไม่สามารถสร้างบัญชีผู้ใช้ได้")
+                    }
+                }
+                .addOnFailureListener { e ->
+                    onComplete(false, e.localizedMessage ?: "การลงทะเบียนล้มเหลว กรุณาตรวจสอบอีเมลหรืออินเทอร์เน็ต")
+                }
+        } else {
+            // Local fallback register
+            _userId.value = "local_usr_${System.currentTimeMillis()}"
+            _userEmail.value = email.trim()
+            _userName.value = name.ifBlank { "ญาติธรรมใหม่" }.trim()
+            _userRole.value = "สมาชิกโพธิกิจสภา (Local Mode)"
+            _isLoggedIn.value = true
+            _firebaseStatusText.value = "ลงทะเบียนโหมดท้องถิ่น (Local Room Storage)"
+            onComplete(true, null)
+        }
+    }
+
+    fun forceSyncCloud() {
+        val uid = _userId.value
+        if (uid.isNotBlank()) {
+            _firebaseStatusText.value = "กำลังซิงค์ข้อมูลกับ Firebase คลาวด์..."
+            syncUserDataFromFirestore(uid)
+        }
+    }
+
     fun login(usernameOrEmail: String, pinOrPassword: String, onComplete: (Boolean, String?) -> Unit) {
         if (usernameOrEmail.isBlank()) {
             onComplete(false, "กรุณากรอกอีเมลหรือชื่อผู้ใช้")

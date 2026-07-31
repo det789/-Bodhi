@@ -32,7 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Divider
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -74,10 +74,14 @@ import androidx.compose.runtime.collectAsState
 fun LoginScreen(
     viewModel: BodhikijViewModel
 ) {
+    var isRegisterMode by remember { mutableStateOf(false) }
     var username by remember { mutableStateOf("") }
+    var email by remember { mutableStateOf("") }
     var pin by remember { mutableStateOf("") }
+    var confirmPin by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var successMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
     val firebaseStatus by viewModel.firebaseStatusText.collectAsState()
@@ -94,7 +98,7 @@ fun LoginScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(240.dp)
+                .height(220.dp)
         ) {
             Image(
                 painter = painterResource(id = R.drawable.img_buddha_bodhi_tree_1785454095296),
@@ -120,14 +124,14 @@ fun LoginScreen(
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 16.dp),
+                    .padding(bottom = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Surface(
                     shape = CircleShape,
                     shadowElevation = 8.dp,
                     color = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.size(72.dp)
+                    modifier = Modifier.size(68.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_app_icon_1785450367506),
@@ -138,7 +142,7 @@ fun LoginScreen(
                             .clip(CircleShape)
                     )
                 }
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = "โพธิกิจสภา",
                     style = MaterialTheme.typography.headlineSmall,
@@ -147,7 +151,7 @@ fun LoginScreen(
                 )
                 Text(
                     text = "สภาเพื่อพาคนไปนิพพาน • ระบบคลาวด์ Firebase",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -157,7 +161,7 @@ fun LoginScreen(
         Surface(
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp)
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -179,11 +183,11 @@ fun LoginScreen(
             }
         }
 
-        // Login Form Card
+        // Main Auth Card
         Card(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 12.dp),
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             shape = RoundedCornerShape(24.dp),
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surface
@@ -193,26 +197,59 @@ fun LoginScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp),
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+                // Mode Switcher Tabs
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Spa,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "เข้าสู่ระบบสมาชิกสาธุชน (Firebase Auth)",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp)
+                    ) {
+                        Surface(
+                            onClick = {
+                                isRegisterMode = false
+                                errorMessage = null
+                                successMessage = null
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (!isRegisterMode) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "เข้าสู่ระบบ (Login)",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                color = if (!isRegisterMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 10.dp)
+                            )
+                        }
+                        Surface(
+                            onClick = {
+                                isRegisterMode = true
+                                errorMessage = null
+                                successMessage = null
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (isRegisterMode) MaterialTheme.colorScheme.primary else Color.Transparent,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = "ลงทะเบียนใหม่",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                textAlign = TextAlign.Center,
+                                color = if (isRegisterMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 10.dp)
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -232,127 +269,302 @@ fun LoginScreen(
                                 color = MaterialTheme.colorScheme.onErrorContainer,
                                 style = MaterialTheme.typography.bodySmall,
                                 textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(12.dp)
+                                modifier = Modifier.padding(10.dp)
                             )
                         }
                     }
                 }
 
-                // Username / Email Field
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = {
-                        username = it
-                        errorMessage = null
-                    },
-                    label = { Text("อีเมล หรือ ชื่อผู้ใช้") },
-                    placeholder = { Text("เช่น yati01@bodhikij.org หรือ ญาติธรรม01") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Person,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("username_field"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary
-                    )
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Password / PIN Field
-                OutlinedTextField(
-                    value = pin,
-                    onValueChange = {
-                        pin = it
-                        errorMessage = null
-                    },
-                    label = { Text("รหัสผ่าน (อย่างน้อย ๖ ตัวอักษร)") },
-                    placeholder = { Text("••••••••") },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                            Icon(
-                                imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                                contentDescription = if (passwordVisible) "ซ่อนรหัสผ่าน" else "แสดงรหัสผ่าน"
+                // Success Notification
+                AnimatedVisibility(visible = successMessage != null) {
+                    successMessage?.let { msg ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 12.dp)
+                        ) {
+                            Text(
+                                text = msg,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                style = MaterialTheme.typography.bodySmall,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(10.dp)
                             )
                         }
-                    },
-                    visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("pin_field"),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = MaterialTheme.colorScheme.primary
+                    }
+                }
+
+                if (isRegisterMode) {
+                    // Name Field
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = {
+                            username = it
+                            errorMessage = null
+                        },
+                        label = { Text("ชื่อญาติธรรม / นามแฝง") },
+                        placeholder = { Text("เช่น ญาติธรรมศิริสุข") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reg_name_field")
                     )
-                )
 
-                Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                // Submit Login Button
-                Button(
-                    onClick = {
-                        if (username.isBlank()) {
-                            errorMessage = "กรุณากรอกอีเมลหรือชื่อผู้ใช้"
-                        } else {
-                            isLoading = true
-                            viewModel.login(username, pin) { success, err ->
-                                isLoading = false
-                                if (!success) {
-                                    errorMessage = err ?: "เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล"
+                    // Email Field
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = {
+                            email = it
+                            errorMessage = null
+                        },
+                        label = { Text("อีเมลผู้ใช้งาน (Email)") },
+                        placeholder = { Text("เช่น yati@bodhikij.org") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reg_email_field")
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Password Field
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = {
+                            pin = it
+                            errorMessage = null
+                        },
+                        label = { Text("รหัสผ่าน (อย่างน้อย ๖ ตัวอักษร)") },
+                        placeholder = { Text("••••••••") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reg_password_field")
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Confirm Password Field
+                    OutlinedTextField(
+                        value = confirmPin,
+                        onValueChange = {
+                            confirmPin = it
+                            errorMessage = null
+                        },
+                        label = { Text("ยืนยันรหัสผ่านอีกครั้ง") },
+                        placeholder = { Text("••••••••") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("reg_confirm_password_field")
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    // Submit Registration Button
+                    Button(
+                        onClick = {
+                            if (email.isBlank() || pin.isBlank()) {
+                                errorMessage = "กรุณากรอกอีเมลและรหัสผ่านให้ครบถ้วน"
+                            } else if (pin != confirmPin) {
+                                errorMessage = "รหัสผ่านและยืนยันรหัสผ่านไม่ตรงกัน"
+                            } else if (pin.length < 6) {
+                                errorMessage = "รหัสผ่านต้องมีความยาวอย่างน้อย ๖ ตัวอักษร"
+                            } else {
+                                isLoading = true
+                                viewModel.register(username, email, pin) { success, err ->
+                                    isLoading = false
+                                    if (!success) {
+                                        errorMessage = err ?: "การลงทะเบียนไม่สำเร็จ"
+                                    } else {
+                                        successMessage = "สร้างบัญชีผู้ใช้ใหม่สำเร็จเรียบร้อย!"
+                                    }
                                 }
                             }
-                        }
-                    },
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(50.dp)
-                        .testTag("login_button"),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(22.dp),
-                            strokeWidth = 2.dp
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("register_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
                         )
-                    } else {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "ลงทะเบียนบัญชีใหม่ (Register Cloud)",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+
+                } else {
+                    // Login Mode
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = {
+                            username = it
+                            errorMessage = null
+                        },
+                        label = { Text("อีเมล หรือ ชื่อผู้ใช้") },
+                        placeholder = { Text("เช่น yati01@bodhikij.org หรือ ญาติธรรม01") },
+                        leadingIcon = {
                             Icon(
-                                imageVector = Icons.Default.CheckCircle,
+                                imageVector = Icons.Default.Person,
                                 contentDescription = null,
-                                modifier = Modifier.size(18.dp)
+                                tint = MaterialTheme.colorScheme.primary
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = "เข้าสู่ระบบ / ลงทะเบียน Firebase",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("username_field")
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    OutlinedTextField(
+                        value = pin,
+                        onValueChange = {
+                            pin = it
+                            errorMessage = null
+                        },
+                        label = { Text("รหัสผ่าน (Password / PIN)") },
+                        placeholder = { Text("••••••••") },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Lock,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
                             )
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { passwordVisible = !passwordVisible }) {
+                                Icon(
+                                    imageVector = if (passwordVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                    contentDescription = if (passwordVisible) "ซ่อนรหัสผ่าน" else "แสดงรหัสผ่าน"
+                                )
+                            }
+                        },
+                        visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("pin_field")
+                    )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Button(
+                        onClick = {
+                            if (username.isBlank()) {
+                                errorMessage = "กรุณากรอกอีเมลหรือชื่อผู้ใช้"
+                            } else {
+                                isLoading = true
+                                viewModel.login(username, pin) { success, err ->
+                                    isLoading = false
+                                    if (!success) {
+                                        errorMessage = err ?: "เข้าสู่ระบบไม่สำเร็จ กรุณาตรวจสอบข้อมูล"
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(50.dp)
+                            .testTag("login_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary
+                        )
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "เข้าสู่ระบบ (Login to Cloud)",
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                         }
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Guest Mode Button
                 OutlinedButton(
@@ -361,7 +573,7 @@ fun LoginScreen(
                     },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(46.dp)
                         .testTag("guest_login_button"),
                     shape = RoundedCornerShape(14.dp)
                 ) {
@@ -373,20 +585,20 @@ fun LoginScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = "เข้าใช้งานทั่วไป (Guest Anonymous)",
-                            fontSize = 15.sp,
+                            text = "เข้าใช้งานทั่วไป (Guest Anonymous Mode)",
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
-                Divider()
                 Spacer(modifier = Modifier.height(16.dp))
+                HorizontalDivider()
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // Demo Quick Accounts Section
                 Text(
-                    text = "ตัวเลือกเข้าใช้งานด่วน (คลิกเพื่อเลือก):",
+                    text = "ตัวเลือกเข้าใช้งานด่วน (บัญชีทดสอบ):",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline
                 )
@@ -423,7 +635,7 @@ fun LoginScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(20.dp))
     }
 }
 
